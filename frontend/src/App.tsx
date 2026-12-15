@@ -337,12 +337,13 @@ export default function App() {
                 )}
                 <div className="answer-rows">
                   {q.rows.map(row => {
+                    const highlighted = selectedCommit != null && row.support_commits.includes(selectedCommit);
                     const liveFacts = row.support_fact_ids
                       .map(fid => facts.find(f => f.id === fid))
                       .filter(Boolean) as Fact[];
                     const liveCount = liveFacts.filter(f => f.live).length;
                     return (
-                      <div className="answer-row" key={row.label}>
+                      <div className={`answer-row${highlighted ? ' row-highlight' : ''}`} key={row.label}>
                         <span className="path">{row.label}</span>
                         <span style={{ flex: 1 }} />
                         {row.support_commits.map(sc => {

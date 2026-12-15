@@ -256,6 +256,7 @@ a:hover { text-decoration: underline; }
   border: 1px solid var(--hairline);
   border-radius: 8px;
 }
+.answer-row.row-highlight { border-color: var(--focus); box-shadow: 0 0 0 1px rgba(23,76,112,0.25); }
 .answer-row .path { color: var(--ink); overflow-wrap: anywhere; }
 .answer-row .sup { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .answer-row .suplost { color: var(--removed); text-decoration: line-through; font-size: 12px; white-space: nowrap; }
