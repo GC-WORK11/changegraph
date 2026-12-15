@@ -96,26 +96,27 @@ a:hover { text-decoration: underline; }
   padding-top: max(20vh, 140px);
 }
 .composer {
-  width: min(760px, calc(100vw - 48px));
-  min-height: 64px;
-  border-radius: 32px;
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(16px) saturate(1.1);
-  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  width: min(880px, calc(100vw - 48px));
+  min-height: 68px;
+  border-radius: 34px;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(22px) saturate(1.15);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
   border: none;
-  box-shadow: 0 10px 34px rgba(90, 130, 165, 0.16), 0 2px 8px rgba(90, 130, 165, 0.08);
+  box-shadow: 0 18px 55px rgba(90, 130, 165, 0.14), 0 3px 12px rgba(90, 130, 165, 0.06);
   display: flex;
   align-items: center;
   padding: 0 12px 0 24px;
   gap: 12px;
   transition: box-shadow var(--dur-focus) ease;
 }
-.composer:focus-within { box-shadow: 0 10px 34px rgba(90,130,165,0.2), 0 0 0 2px rgba(23, 76, 112, 0.14); }
+.composer:focus-within { box-shadow: 0 18px 55px rgba(90,130,165,0.18), 0 3px 12px rgba(90,130,165,0.07); }
 .composer .mag { flex: none; color: var(--muted); display: flex; }
 .composer input {
   flex: 1;
   border: none;
   background: transparent;
+  font-size: 16.5px;
   font: 17px/24px "Geist", system-ui, sans-serif;
   color: var(--ink);
   padding: 18px 0;
