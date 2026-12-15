@@ -194,6 +194,9 @@ async fn gh_repos(State(state): State<Arc<Mutex<App>>>, headers: axum::http::Hea
                 "full_name": r.get("full_name").and_then(|x| x.as_str()).unwrap_or(""),
                 "private": r.get("private").and_then(|x| x.as_bool()).unwrap_or(false),
                 "description": r.get("description").and_then(|x| x.as_str()).unwrap_or(""),
+                "language": r.get("language").and_then(|x| x.as_str()).unwrap_or(""),
+                "stars": r.get("stargazers_count").and_then(|x| x.as_u64()).unwrap_or(0),
+                "pushed_at": r.get("pushed_at").and_then(|x| x.as_str()).unwrap_or(""),
             })).collect();
             Json(serde_json::json!({"ok": true, "repos": repos}))
         }

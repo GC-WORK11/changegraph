@@ -1,4 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+
+interface GhRepo { full_name: string; private: boolean; description: string; language?: string; stars?: number; pushed_at?: string }
+
+const MOCK_REPOS: GhRepo[] = [
+  { full_name: 'GC-WORK11/witness', private: false, description: 'Correction-aware graph memory — benchmarks, evidence, reproduction harness', language: 'Python', stars: 12, pushed_at: new Date(Date.now() - 2 * 3600e3).toISOString() },
+  { full_name: 'GC-WORK11/changegraph', private: false, description: 'Search engine for software history — one timeline, receipts for every claim', language: 'Rust', stars: 4, pushed_at: new Date(Date.now() - 25 * 60e3).toISOString() },
+  { full_name: 'GC-WORK11/govinda-journey', private: false, description: 'Interactive 3D portfolio walk-through with sequential island puzzles', language: 'TypeScript', stars: 7, pushed_at: new Date(Date.now() - 3 * 86400e3).toISOString() },
+  { full_name: 'GC-WORK11/aether-demo', private: false, description: 'Client-side physics simulation and inverse-dynamics analysis', language: 'TypeScript', stars: 3, pushed_at: new Date(Date.now() - 6 * 86400e3).toISOString() },
+];
+
+function relativeTime(iso?: string): string {
+  if (!iso) return '';
+  const t = new Date(iso).getTime();
+  if (isNaN(t)) return '';
+  const sec = (Date.now() - t) / 1000;
+  if (sec < 90) return 'just now';
+  if (sec < 3600) return `${Math.round(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.round(sec / 3600)}h ago`;
+  return `${Math.round(sec / 86400)}d ago`;
+}
 import { paintTexture } from './texture';
 import './styles.css';
 
@@ -93,6 +113,9 @@ export default function App() {
   const [banner, setBanner] = useState<{ text: string; factId: string } | null>(null);
   const [selectedCommit, setSelectedCommit] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ghSession, setGhSession] = useState<string | null>(null);
+  const [ghRepos, setGhRepos] = useState<GhRepo[] | null>(null);
+  const [ghPickerDemo, setGhPickerDemo] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const askRef = useRef<HTMLInputElement>(null);
@@ -134,7 +157,7 @@ export default function App() {
   const ingest = async (inputStr: string, seedDemo: boolean) => {
     setBusy(true);
     setError(null);
-    const r = await api('/v1/ingest', { input: inputStr });
+    const r = await api('/v1/ingest', { input: inputStr, gh_session: ghSession });
     if (!r.ok) {
       setError(r.error || 'ingestion failed');
       setBusy(false);
@@ -202,6 +225,22 @@ export default function App() {
     return () => window.removeEventListener('keydown', e => onKey(e as KeyboardEvent));
   }, [selectedFact]);
 
+  useEffect(() => {
+    const m = window.location.hash.match(/gh-session=([a-f0-9]+)/);
+    if (m) {
+      setGhSession(m[1]);
+      window.history.replaceState(null, '', window.location.pathname);
+      fetch('/v1/gh/repos', { headers: { 'x-gh-session': m[1] } })
+        .then(r => r.json())
+        .then(d => { if (d.ok) setGhRepos(d.repos); })
+        .catch(() => {});
+    } else if (window.location.hash.includes('oauth-not-configured')) {
+      window.history.replaceState(null, '', window.location.pathname);
+      setGhPickerDemo(true);
+      setGhRepos(MOCK_REPOS);
+    }
+  }, []);
+
   // ---- landing ----
   if (mode === 'landing') {
     return (
@@ -251,9 +290,37 @@ export default function App() {
               Explore Witness on GitHub
             </a>
             <span className="sep">·</span>
-            <span>{busy ? 'reading project history…' : 'Connect private repo'}</span>
+            {busy ? <span>reading project history…</span> : <a href="/auth/github/login" style={{ textDecoration: 'none' }}>Connect private repo</a>}
           </div>
           {error && <div className="landing-links" role="alert"><span style={{ color: '#8C3A2B' }}>{error}</span></div>}
+          {ghRepos && ghRepos.length > 0 && (
+            <div className="gh-cards-wrap">
+              <div className="gh-cards-title">
+                {ghPickerDemo
+                  ? 'connect github to load your repositories — showing a preview'
+                  : 'your repositories — pick one to read its history'}
+              </div>
+              <div className="gh-cards">
+                {ghRepos.slice(0, 12).map((r, i) => (
+                  <button key={r.full_name} type="button" className="gh-card" style={{ animationDelay: `${i * 70}ms` }}
+                    onClick={() => { void ingest(`https://github.com/${r.full_name}`, false); }}>
+                    <span className="gh-card-halo" aria-hidden="true" />
+                    <span className="gh-card-top">
+                      <span className="gh-card-name">{r.full_name.split('/')[1] || r.full_name}</span>
+                      {r.private ? <span className="gh-card-lock">private</span> : null}
+                    </span>
+                    <span className="gh-card-owner">{r.full_name.split('/')[0]}</span>
+                    {r.description ? <span className="gh-card-desc">{r.description}</span> : null}
+                    <span className="gh-card-meta">
+                      {r.language ? <span className="gh-card-lang">{r.language}</span> : null}
+                      {typeof r.stars === 'number' ? <span className="gh-card-stars">★ {r.stars}</span> : null}
+                      {r.pushed_at ? <span className="gh-card-time">{relativeTime(r.pushed_at)}</span> : null}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );

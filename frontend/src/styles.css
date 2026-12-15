@@ -423,3 +423,37 @@ a:hover { text-decoration: underline; }
 .gh-repo-desc { font: 12px "Geist", system-ui, sans-serif; color: var(--muted); }
 a.muted-link { text-decoration: none; }
 a.muted-link:hover { color: var(--focus); }
+
+.gh-cards-wrap { width: min(880px, calc(100vw - 48px)); margin: 26px auto 0; }
+.gh-cards-title { font: 11.5px "IBM Plex Mono", monospace; color: rgba(22,25,29,0.55); letter-spacing: 0.3px; text-align: center; margin-bottom: 14px; }
+.gh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.gh-card {
+  position: relative; text-align: left; border: none; cursor: pointer;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  border-radius: 20px; padding: 18px 18px 14px;
+  box-shadow: 0 14px 40px rgba(90, 130, 165, 0.13), 0 2px 8px rgba(90, 130, 165, 0.06);
+  display: flex; flex-direction: column; gap: 5px;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), box-shadow 220ms ease;
+  animation: cardIn 420ms cubic-bezier(0.2, 0, 0, 1) both;
+  overflow: hidden;
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+.gh-card:hover { transform: translateY(-3px); box-shadow: 0 22px 60px rgba(56, 153, 216, 0.22), 0 4px 14px rgba(90, 130, 165, 0.1); }
+.gh-card:active { transform: translateY(-1px) scale(0.99); }
+.gh-card-halo {
+  position: absolute; inset: -40%; pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, rgba(56, 153, 216, 0.28), transparent 60%);
+  opacity: 0; transition: opacity 280ms ease;
+}
+.gh-card:hover .gh-card-halo { opacity: 1; }
+.gh-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gh-card-name { font: 600 15px/20px "Geist", system-ui, sans-serif; color: #174C70; letter-spacing: -0.1px; }
+.gh-card-lock { font: 10px "IBM Plex Mono", monospace; color: rgba(22,25,29,0.5); border: 1px solid rgba(22,25,29,0.14); padding: 1px 6px; border-radius: 8px; }
+.gh-card-owner { font: 11px "IBM Plex Mono", monospace; color: rgba(22,25,29,0.45); }
+.gh-card-desc { font: 12.5px/17px "Geist", system-ui, sans-serif; color: rgba(22,25,29,0.72); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gh-card-meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.gh-card-lang { font: 11px "IBM Plex Mono", monospace; color: #174C70; }
+.gh-card-lang::before { content: '●'; margin-right: 5px; font-size: 8px; color: #3899D8; }
+.gh-card-stars, .gh-card-time { font: 11px "IBM Plex Mono", monospace; color: rgba(22,25,29,0.5); }
