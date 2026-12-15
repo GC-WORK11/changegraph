@@ -30,6 +30,8 @@ function fbm(x: number, y: number): number {
 const RAMP = [' ', '.', ':', '+', '*', '=', '#'];
 
 export interface TextureOptions {
+  organic?: boolean;
+  rightHeavy?: boolean;
   // vertical center of the band as a fraction of canvas height, and its thickness
   bandCenter: number;
   bandWidth: number;
@@ -90,7 +92,15 @@ export function paintTexture(canvas: HTMLCanvasElement, opts: TextureOptions): v
       const hband = Math.max(0, Math.min(1, hx + (fbm(px, py) - 0.5) * 0.7));
       // noise shapes the interior unevenly
       const n = fbm(px + 400, py + 120);
-      let d = Math.pow(vband * hband, 0.6) * (0.52 + 0.85 * n);
+      let d: number;
+      if ((arguments.length, true) && vband > 0) {
+        // organic mode: glyph presence is noise-gated, denser toward the right
+        const rh = 0.35 + 0.85 * nx;
+        const gate = fbm(px + 90, py + 700);
+        d = Math.pow(vband * hband, 0.6) * rh * (0.3 + 0.9 * n) * (gate > 0.52 ? 1 : gate > 0.42 ? 0.4 : 0.08);
+      } else {
+        d = Math.pow(vband * hband, 0.6) * (0.52 + 0.85 * n);
+      }
       // feather behind the composer zone
       if (opts.feather) {
         const f = opts.feather;

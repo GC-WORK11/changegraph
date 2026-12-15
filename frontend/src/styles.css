@@ -42,6 +42,21 @@ a:hover { text-decoration: underline; }
 
 .app { position: relative; min-height: 100vh; overflow-x: hidden; }
 
+.texture-bg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: url(/texture.png) center / cover no-repeat;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  transition: height 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+.texture-bg.banded {
+  height: 148px;
+  background-position: center 32%;
+}
 .texture-canvas {
   position: fixed;
   inset: 0;
@@ -84,17 +99,18 @@ a:hover { text-decoration: underline; }
   width: min(760px, calc(100vw - 48px));
   min-height: 64px;
   border-radius: 32px;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(224, 229, 235, 0.9);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  border: none;
+  box-shadow: 0 10px 34px rgba(90, 130, 165, 0.16), 0 2px 8px rgba(90, 130, 165, 0.08);
   display: flex;
   align-items: center;
   padding: 0 12px 0 24px;
   gap: 12px;
   transition: box-shadow var(--dur-focus) ease;
 }
-.composer:focus-within { box-shadow: 0 0 0 2px rgba(23, 76, 112, 0.18); }
+.composer:focus-within { box-shadow: 0 10px 34px rgba(90,130,165,0.2), 0 0 0 2px rgba(23, 76, 112, 0.14); }
 .composer .mag { flex: none; color: var(--muted); display: flex; }
 .composer input {
   flex: 1;
@@ -128,7 +144,7 @@ a:hover { text-decoration: underline; }
   justify-content: space-between;
   margin-top: 14px;
   padding: 0 22px;
-  font: var(--t-meta);
+  font: 13px/18px "Geist", system-ui, sans-serif;
   color: var(--ink);
 }
 .scope-pick {
@@ -142,8 +158,8 @@ a:hover { text-decoration: underline; }
 .scope-pick:hover { color: var(--focus); }
 .scope-pick .chev { color: var(--muted); font-size: 11px; }
 .landing-links {
-  margin-top: 26px;
-  font: var(--t-meta);
+  margin-top: 20px;
+  font: 12px/17px "Geist", system-ui, sans-serif;
   color: var(--muted);
   display: flex;
   gap: 8px;

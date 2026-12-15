@@ -338,7 +338,7 @@ async fn claude_compose(key: &str, question: &str, eval_res: &EvalResult, app_re
     }).collect();
     let evidence = if rows_text.is_empty() { "no rows".to_string() } else { rows_text.join("\n") };
     let body = serde_json::json!({
-        "model": "claude-fable-5-2",
+        "model": "claude-haiku-5-5",
         "max_tokens": 600,
         "system": "You are the answer engine inside Changegraph, a search engine for software history. Compose the answer strictly and only from the verified evidence rows provided — every factual clause must come from a row. Never invent files, commits or causality. One to three short sentences, plain and precise. Lead with the direct answer. If rows are empty, say there is no supporting evidence in the ingested record — never claim anything about the world beyond the record. Do not use markdown headers.",
         "messages": [{"role": "user", "content": format!(
@@ -390,7 +390,7 @@ async fn ask(State(s): State<Shared>, Json(req): Json<AskReq>) -> Json<serde_jso
     if let Some(k) = &key {
         composed = claude_compose(k, &req.question, &eval_res, &repo, &window).await;
     }
-    let engine = if composed.is_some() { "claude-fable-5-2" } else { "deterministic-template" };
+    let engine = if composed.is_some() { "claude-haiku-5-5" } else { "deterministic-template" };
     let answer = composed.unwrap_or_else(|| template_answer(&plan, &eval_res));
     let mut app = s.lock().unwrap();
     let qid = Uuid::new_v4().to_string();
@@ -578,7 +578,7 @@ async fn get_state(State(s): State<Shared>) -> Json<serde_json::Value> {
         "total_facts": app.graph.facts.len(),
         "questions": questions,
         "correction_log": app.log,
-        "engine": if app.anthropic_key.is_some() { "claude-fable-5-2" } else { "deterministic-template" },
+        "engine": if app.anthropic_key.is_some() { "claude-haiku-5-5" } else { "deterministic-template" },
     }))
 }
 

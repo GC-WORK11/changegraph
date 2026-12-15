@@ -112,9 +112,9 @@ export default function App() {
         }
       : undefined;
     if (mode === 'landing') {
-      paintTexture(cvs, { bandCenter: 0.47, bandWidth: 0.2, edgeSoftness: 0.06, feather, cell: 9 * dpr, fontPx: 10 * dpr });
+      paintTexture(cvs, { bandCenter: 0.44, bandWidth: 0.22, edgeSoftness: 0.06, feather, cell: 9 * dpr, fontPx: 10 * dpr, alphaScale: 0.5, organic: true, rightHeavy: true });
     } else {
-      paintTexture(cvs, { bandCenter: 0.5, bandWidth: 0.34, edgeSoftness: 0.05, cell: 8 * dpr, fontPx: 9 * dpr, alphaScale: 0.85 });
+      paintTexture(cvs, { bandCenter: 0.5, bandWidth: 0.34, edgeSoftness: 0.05, cell: 8 * dpr, fontPx: 9 * dpr, alphaScale: 0.4, organic: true, rightHeavy: true });
     }
   }, [mode]);
 
@@ -268,6 +268,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <div className="texture-bg banded" aria-hidden="true" />
       <canvas ref={canvasRef} className="texture-canvas banded" aria-hidden="true" />
       <header className="topbar">
         <div className="brand">Changegraph</div>
