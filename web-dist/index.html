@@ -13,6 +13,16 @@
 .composer{background:rgba(255,255,255,0.42)!important;-webkit-backdrop-filter:blur(26px) saturate(1.25)!important;backdrop-filter:blur(26px) saturate(1.25)!important;box-shadow:0 24px 70px rgba(70,120,170,0.16),0 4px 16px rgba(70,120,170,0.07)!important}
 .links-row a{opacity:0.72}
 </style>
+<style>
+.texture-canvas{display:none!important}
+#cg-texture-real{position:fixed;inset:0;width:100vw;height:100vh;background:url(/texture.png) 50%/cover no-repeat;z-index:0;pointer-events:none}
+</style>
+<script>
+window.addEventListener('DOMContentLoaded',function(){
+  var d=document.createElement('div');d.id='cg-texture-real';
+  document.body.insertBefore(d,document.body.firstChild);
+});
+</script>
 </head>
   <body>
     <div id="root"></div>
