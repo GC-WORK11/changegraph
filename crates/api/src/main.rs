@@ -10,6 +10,7 @@ use axum::{
 use changegraph_core::{ChangeGraph, Fact, FactKind};
 use changegraph_ingest_git::{ingest_range, CommitMeta};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tower_http::{cors::CorsLayer, services::ServeDir};
 use uuid::Uuid;
@@ -64,6 +65,7 @@ struct App {
     head: String,
     ingest_note: String,
     anthropic_key: Option<String>,
+    gh_tokens: HashMap<String, String>,
 }
 
 type Shared = Arc<Mutex<App>>;
@@ -85,11 +87,15 @@ async fn main() {
         head: String::new(),
         ingest_note: "nothing ingested yet — paste a GitHub repository or comparison".into(),
         anthropic_key: key,
+        gh_tokens: HashMap::new(),
     }));
     let static_dir = std::env::var("CG_STATIC").unwrap_or_else(|_| "web-dist".to_string());
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/v1/debug-env", get(debug_env))
+        .route("/auth/github/login", get(gh_login))
+        .route("/auth/github/callback", get(gh_callback))
+        .route("/v1/gh/repos", get(gh_repos))
         .route("/v1/ingest", post(ingest))
         .route("/v1/state", get(get_state))
         .route("/v1/ask", post(ask))
@@ -117,11 +123,90 @@ async fn debug_env() -> Json<serde_json::Value> {
     }))
 }
 
+
+// ---------- github oauth ----------
+async fn gh_login() -> impl axum::response::IntoResponse {
+    match std::env::var("GITHUB_CLIENT_ID").ok() {
+        Some(cid) => {
+            let url = format!(
+                "https://github.com/login/oauth/authorize?client_id={}&scope=repo&redirect_uri={}",
+                cid,
+                std::env::var("GITHUB_CALLBACK_URL").unwrap_or_else(|_| "/auth/github/callback".into())
+            );
+            axum::response::Redirect::temporary(&url)
+        }
+        None => axum::response::Redirect::temporary("/#oauth-not-configured"),
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct GhCallbackQuery { code: Option<String> }
+
+async fn gh_callback(State(state): State<Arc<Mutex<App>>>, axum::extract::Query(q): axum::extract::Query<GhCallbackQuery>) -> impl axum::response::IntoResponse {
+    let Some(code) = q.code else {
+        return axum::response::Redirect::temporary("/#oauth-error");
+    };
+    let cid = std::env::var("GITHUB_CLIENT_ID").unwrap_or_default();
+    let secret = std::env::var("GITHUB_CLIENT_SECRET").unwrap_or_default();
+    let client = reqwest::Client::new();
+    let token = if let Ok(r) = client
+        .post("https://github.com/login/oauth/access_token")
+        .header("accept", "application/json")
+        .header("user-agent", "changegraph-demo")
+        .json(&serde_json::json!({"client_id": cid, "client_secret": secret, "code": code}))
+        .send()
+        .await
+    {
+        let v: serde_json::Value = r.json().await.unwrap_or(serde_json::json!({}));
+        v.get("access_token").and_then(|t| t.as_str()).map(|s| s.to_string())
+    } else {
+        None
+    };
+    let _ = token;
+    match token {
+        Some(tok) => {
+            let sid = format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as u64 ^ d.as_secs()).unwrap_or(0));
+            state.lock().unwrap().gh_tokens.insert(sid.clone(), tok);
+            axum::response::Redirect::temporary(&format!("/#gh-session={}", sid))
+        }
+        None => axum::response::Redirect::temporary("/#oauth-denied"),
+    }
+}
+
+async fn gh_repos(State(state): State<Arc<Mutex<App>>>, headers: axum::http::HeaderMap) -> impl axum::response::IntoResponse {
+    let sid = headers.get("x-gh-session").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let token = state.lock().unwrap().gh_tokens.get(&sid).cloned();
+    let Some(tok) = token else {
+        return Json(serde_json::json!({"ok": false, "error": "no github session"}));
+    };
+    let client = reqwest::Client::new();
+    let r = client
+        .get("https://api.github.com/user/repos?per_page=100&sort=updated")
+        .header("authorization", format!("bearer {}", tok))
+        .header("accept", "application/vnd.github+json")
+        .header("user-agent", "changegraph-demo")
+        .send()
+        .await;
+    match r {
+        Ok(resp) => {
+            let v: serde_json::Value = resp.json().await.unwrap_or(serde_json::json!([]));
+            let repos: Vec<serde_json::Value> = v.as_array().cloned().unwrap_or_default().iter().take(100).map(|r| serde_json::json!({
+                "full_name": r.get("full_name").and_then(|x| x.as_str()).unwrap_or(""),
+                "private": r.get("private").and_then(|x| x.as_bool()).unwrap_or(false),
+                "description": r.get("description").and_then(|x| x.as_str()).unwrap_or(""),
+            })).collect();
+            Json(serde_json::json!({"ok": true, "repos": repos}))
+        }
+        Err(_) => Json(serde_json::json!({"ok": false, "error": "github api unreachable"})),
+    }
+}
+
 // ---------- ingestion ----------
 
 #[derive(Deserialize)]
 struct IngestReq {
     input: String,
+    gh_session: Option<String>,
 }
 
 fn parse_compare(input: &str) -> Option<(String, String, String)> {
@@ -159,14 +244,20 @@ async fn ingest(State(s): State<Shared>, Json(req): Json<IngestReq>) -> Json<ser
         }
     };
     let (repo_label, base_in, head_in) = parsed;
+    let gh_session_token: Option<String> = req.gh_session.as_deref().and_then(|sid| {
+        s.lock().unwrap().gh_tokens.get(sid).cloned()
+    });
     let slug = repo_label.replace('/', "-");
     let dest = format!("/tmp/cg-repos/{slug}");
     std::fs::create_dir_all("/tmp/cg-repos").ok();
     let t0 = std::time::Instant::now();
     if !std::path::Path::new(&format!("{dest}/.git")).exists() {
-        let url = format!("https://github.com/{repo_label}.git");
+        let clone_url = match gh_session_token.as_deref() {
+            Some(tok) => format!("https://x-access-token:{tok}@github.com/{repo_label}.git"),
+            None => format!("https://github.com/{repo_label}.git"),
+        };
         let out = std::process::Command::new("git")
-            .args(["clone", "--no-checkout", &url, &dest])
+            .args(["clone", "--no-checkout", &clone_url, &dest])
             .output();
         match out {
             Ok(o) if o.status.success() => {}

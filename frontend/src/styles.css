@@ -412,3 +412,13 @@ a:hover { text-decoration: underline; }
   .reading { padding: 0 16px 150px; }
   .landing { padding-top: 18vh; }
 }
+
+.gh-picker { width: min(680px, 92vw); margin: 18px auto 0; background: rgba(255,255,255,0.7); backdrop-filter: blur(12px); border-radius: 18px; padding: 14px 18px; box-shadow: 0 6px 24px rgba(90,130,165,0.12); }
+.gh-picker-title { font: 11px "IBM Plex Mono", monospace; color: var(--muted); letter-spacing: 0.4px; margin-bottom: 8px; }
+.gh-picker-list { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.gh-repo { text-align: left; background: none; border: none; padding: 8px 10px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.gh-repo:hover { background: rgba(56,153,216,0.08); }
+.gh-repo-name { font: 13px "IBM Plex Mono", monospace; color: var(--ink); }
+.gh-repo-desc { font: 12px "Geist", system-ui, sans-serif; color: var(--muted); }
+a.muted-link { text-decoration: none; }
+a.muted-link:hover { color: var(--focus); }
