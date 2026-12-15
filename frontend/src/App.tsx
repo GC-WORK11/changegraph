@@ -112,7 +112,7 @@ export default function App() {
         }
       : undefined;
     if (mode === 'landing') {
-      paintTexture(cvs, { bandCenter: 0.44, bandWidth: 0.22, edgeSoftness: 0.06, feather, cell: 9 * dpr, fontPx: 10 * dpr, alphaScale: 0.5, organic: true, rightHeavy: true });
+      paintTexture(cvs, { bandCenter: 0.44, bandWidth: 0.22, edgeSoftness: 0.06, feather, cell: 9 * dpr, fontPx: 10 * dpr, alphaScale: 0.75, organic: true, rightHeavy: true });
     } else {
       paintTexture(cvs, { bandCenter: 0.5, bandWidth: 0.34, edgeSoftness: 0.05, cell: 8 * dpr, fontPx: 9 * dpr, alphaScale: 0.4, organic: true, rightHeavy: true });
     }

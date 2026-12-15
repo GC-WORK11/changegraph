@@ -97,7 +97,7 @@ export function paintTexture(canvas: HTMLCanvasElement, opts: TextureOptions): v
         // organic mode: glyph presence is noise-gated, denser toward the right
         const rh = 0.35 + 0.85 * nx;
         const gate = fbm(px + 90, py + 700);
-        d = Math.pow(vband * hband, 0.6) * rh * (0.3 + 0.9 * n) * (gate > 0.52 ? 1 : gate > 0.42 ? 0.4 : 0.08);
+        d = Math.pow(vband * hband, 0.6) * rh * (0.35 + 0.95 * n) * (gate > 0.48 ? 1 : gate > 0.38 ? 0.5 : 0.15);
       } else {
         d = Math.pow(vband * hband, 0.6) * (0.52 + 0.85 * n);
       }
