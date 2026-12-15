@@ -339,7 +339,7 @@ async fn claude_compose(key: &str, question: &str, eval_res: &EvalResult, app_re
     let evidence = if rows_text.is_empty() { "no rows".to_string() } else { rows_text.join("\n") };
     let body = serde_json::json!({
         "model": "claude-fable-5-2",
-        "max_tokens": 220,
+        "max_tokens": 600,
         "system": "You are the answer engine inside Changegraph, a search engine for software history. Compose the answer strictly and only from the verified evidence rows provided — every factual clause must come from a row. Never invent files, commits or causality. One to three short sentences, plain and precise. Lead with the direct answer. If rows are empty, say there is no supporting evidence in the ingested record — never claim anything about the world beyond the record. Do not use markdown headers.",
         "messages": [{"role": "user", "content": format!(
             "Repository: {app_repo}\nWindow: {window}\nQuestion: {question}\nVerified evidence rows (deterministic evaluation over the correction-aware graph):\n{evidence}\n\nCompose the answer."
