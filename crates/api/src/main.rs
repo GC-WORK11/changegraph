@@ -89,6 +89,7 @@ async fn main() {
     let static_dir = std::env::var("CG_STATIC").unwrap_or_else(|_| "web-dist".to_string());
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/v1/debug-env", get(debug_env))
         .route("/v1/ingest", post(ingest))
         .route("/v1/state", get(get_state))
         .route("/v1/ask", post(ask))
@@ -103,6 +104,17 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}")).await.unwrap();
     println!("changegraph-api on :{port}");
     axum::serve(listener, app).await.unwrap();
+}
+
+async fn debug_env() -> Json<serde_json::Value> {
+    let v = std::env::var("ANTHROPIC_API_KEY").ok();
+    Json(serde_json::json!({
+        "anthropic_key_present": v.is_some(),
+        "anthropic_key_len": v.as_ref().map(|s| s.len()),
+        "anthropic_key_prefix": v.as_ref().map(|s| s.chars().take(10).collect::<String>()),
+        "anthropic_key_trailing_ws": v.as_ref().map(|s| s.len() != s.trim().len()),
+        "port_env": std::env::var("PORT").ok(),
+    }))
 }
 
 // ---------- ingestion ----------
