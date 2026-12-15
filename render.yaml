@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: changegraph
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false

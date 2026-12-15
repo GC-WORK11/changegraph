@@ -1,0 +1,89 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>changegraph — wasm constellation</title>
+<style>
+  body { background:#0b0e11; color:#e2e2dc; font-family:ui-monospace,monospace; margin:0; display:flex; flex-direction:column; align-items:center; }
+  h1 { font-size:15px; letter-spacing:4px; color:#9fb4ff; margin:18px 0 4px; font-weight:500;}
+  p.sub { font-size:11px; color:#7a8288; margin:0 0 10px;}
+  canvas { border:1px solid #1e2429; border-radius:6px; cursor:pointer; }
+  #log { font-size:11px; color:#8fa3b0; height:80px; overflow-y:auto; width:720px; margin-top:10px; padding:6px; border-top:1px solid #1e2429;}
+  .live{color:#7ee0a3}.dead{color:#e07e7e;text-decoration:line-through}
+  #stats{font-size:11px;color:#e0b86a;margin-top:4px}
+</style></head><body>
+<h1>C H A N G E G R A P H</h1>
+<p class="sub">correction-aware causal graph — running locally in your browser via WebAssembly. click a node to retract it, click again to restore.</p>
+<canvas id="c" width="720" height="480"></canvas>
+<div id="stats"></div>
+<div id="log"></div>
+<script type="module">
+import init, { WasmGraph } from './pkg/changegraph_wasm.js';
+await init();
+const g = new WasmGraph();
+const log = m => { const d=document.getElementById('log'); d.innerHTML += m+'<br>'; d.scrollTop=d.scrollHeight; };
+
+// seed: a miniature release story — commits -> deploy -> ci -> error
+const now = Math.floor(Date.now()/1000);
+const seeds = [
+  ['c1','commit_touches',{commit:'a1b2c3',component:'payments'},'a1b2c3 — payments: retry logic in stripe client','src/payments/stripe.rs',now-86400*3],
+  ['c2','commit_touches',{commit:'d4e5f6',component:'payments'},'d4e5f6 — payments: bump timeout 2s -> 5s','src/payments/config.rs',now-86400*2],
+  ['c3','commit_touches',{commit:'7a8b9c',component:'api'},'7a8b9c — api: route caching','src/api/routes.rs',now-86400*2],
+  ['d1','deploy_ships',{deploy:'v2.14.0',commit:'d4e5f6',env:'production'},'deploy v2.14.0 -> production (eu-west)','deploy/v2.14.0',now-86400],
+  ['ci1','ci_outcome',{run:'4821',commit:'d4e5f6',ok:true},'CI #4821 green on v2.14.0','ci/4821',now-86400+600],
+  ['e1','error_first_seen',{event:'StripeTimeout',release:'v2.14.0',fingerprint:'fp-x1'},'sentry: StripeTimeout in payments/checkout','sentry#98122',now-3600*5],
+  ['x1','service_depends_on',{from:'payments',to:'stripe'},'payments -> stripe (external)','arch/payments',now-86400*30],
+];
+const facts = [];
+for (const [tag,kind,fields,quote,source,at] of seeds) {
+  const payload = Object.assign({kind, receipt:{source, quote, start_offset:0, end_offset:quote.length}, at_unix:at}, fields);
+  const uuid = g.assert_json(JSON.stringify(payload));
+  facts.push([tag,kind,quote,source,at,uuid]);
+}
+const byTag = {}; facts.forEach(f=>byTag[f[0]]=f[5]);
+// wire causality: error e1 appeared after deploy d1 which shipped commits c1,c2,c3
+// (chain_for_error walks backwards by time + component matching in the rust core)
+
+const cvs = document.getElementById('c'), ctx = cvs.getContext('2d');
+const pos = {};
+facts.forEach((f,i)=>{ pos[f[0]] = [120+ (i%3)*240, 90+Math.floor(i/3)*140]; });
+const edges = [['c1','d1'],['c2','d1'],['c3','d1'],['d1','ci1'],['d1','e1'],['x1','e1']];
+let liveState = {};
+facts.forEach(f=>liveState[f[0]]=true);
+
+function draw(){
+  ctx.clearRect(0,0,720,480);
+  ctx.strokeStyle='#2a3440'; ctx.lineWidth=1.2;
+  for (const [a,b] of edges){
+    const dead = !liveState[a]||!liveState[b];
+    ctx.strokeStyle = dead ? '#33272a' : '#2a4a5a';
+    ctx.setLineDash(dead?[3,4]:[]);
+    ctx.beginPath(); ctx.moveTo(...pos[a]); ctx.lineTo(...pos[b]); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (const [id,k,q,s,at] of facts){
+    const [x,y]=pos[id]; const live=liveState[id];
+    ctx.beginPath(); ctx.arc(x,y,10,0,7);
+    ctx.fillStyle = live ? '#9fb4ff' : '#3a2e30';
+    ctx.fill();
+    if(!live){ ctx.strokeStyle='#e07e7e'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x-7,y-7); ctx.lineTo(x+7,y+7); ctx.stroke(); }
+    ctx.fillStyle = live ? '#c8ccd0' : '#6a5456';
+    ctx.font='10px ui-monospace';
+    const short=q.length>38?q.slice(0,38)+'…':q;
+    ctx.fillText(short, x-110<8?x-20:x-110, y+26);
+  }
+  const lc = g.live_count(), tc = g.total_count();
+  document.getElementById('stats').textContent = `facts in graph: ${tc} total / ${lc} live — history never deleted, only corrected`;
+}
+draw();
+log('<span class="live">graph seeded — '+g.total_count()+' facts live. wasm engine running locally.</span>');
+
+cvs.onclick = ev => {
+  const r=cvs.getBoundingClientRect(), mx=ev.clientX-r.left, my=ev.clientY-r.top;
+  for (const f of facts){ const id = f[0];
+    const [x,y]=pos[id];
+    if ((mx-x)**2+(my-y)**2 < 400){
+      if (liveState[id]){ g.retract(byTag[id]); liveState[id]=false; log(`<span class="dead">retracted ${id}</span> — dependents rederived. no history erased.`); }
+      else { g.restore(byTag[id]); liveState[id]=true; log(`<span class="live">restored ${id}</span> — correction itself is a fact.`); }
+      draw(); return;
+    }
+  }
+};
+</script></body></html>

@@ -1,0 +1,10 @@
+[package]
+name = "changegraph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+changegraph-core = { path = "../core" }
+changegraph-ingest-git = { path = "../ingest-git" }
+clap = { workspace = true }

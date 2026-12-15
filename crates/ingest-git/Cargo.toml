@@ -1,0 +1,13 @@
+[package]
+name = "changegraph-ingest-git"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+changegraph-core = { path = "../core" }
+git2 = { workspace = true }
+serde = { workspace = true }
+time = { workspace = true }
+uuid = { workspace = true }
+thiserror = { workspace = true }
