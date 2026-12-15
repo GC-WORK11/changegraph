@@ -238,20 +238,39 @@ export default function App() {
   }, [selectedFact]);
 
   useEffect(() => {
+    const loadRepos = (sid: string) => {
+      fetch('/v1/gh/repos', { headers: { 'x-gh-session': sid } })
+        .then(r => r.json())
+        .then(d => {
+          if (d.ok) setGhRepos(d.repos);
+          else { localStorage.removeItem('gh-session'); setGhSession(null); }
+        })
+        .catch(() => {});
+    };
     const m = window.location.hash.match(/gh-session=([a-f0-9]+)/);
     if (m) {
+      localStorage.setItem('gh-session', m[1]);
       setGhSession(m[1]);
       window.history.replaceState(null, '', window.location.pathname);
-      fetch('/v1/gh/repos', { headers: { 'x-gh-session': m[1] } })
-        .then(r => r.json())
-        .then(d => { if (d.ok) setGhRepos(d.repos); })
-        .catch(() => {});
+      loadRepos(m[1]);
     } else if (window.location.hash.includes('oauth-not-configured')) {
       window.history.replaceState(null, '', window.location.pathname);
       setGhPickerDemo(true);
       setGhRepos(MOCK_REPOS);
+    } else {
+      const stored = localStorage.getItem('gh-session');
+      if (stored) {
+        setGhSession(stored);
+        loadRepos(stored);
+      }
     }
   }, []);
+
+  const disconnectGithub = () => {
+    localStorage.removeItem('gh-session');
+    setGhSession(null);
+    setGhRepos(null);
+  };
 
   // ---- landing ----
   if (mode === 'landing') {
@@ -302,7 +321,9 @@ export default function App() {
               Explore Witness on GitHub
             </a>
             <span className="sep">·</span>
-            {busy ? <span>reading project history…</span> : <a href="/auth/github/login" style={{ textDecoration: 'none' }}>Connect private repo</a>}
+            {busy ? <span>reading project history…</span> : ghSession ? (
+              <span className="gh-signedin">signed in with github · <button type="button" className="gh-disconnect" onClick={disconnectGithub}>disconnect</button></span>
+            ) : <a href="/auth/github/login" style={{ textDecoration: 'none' }}>Connect private repo</a>}
           </div>
           {guidance && <div className="landing-links" role="status"><span className="soft-guidance">{guidance}</span></div>}
           {error && !guidance && <div className="landing-links" role="status"><span className="soft-guidance">{error}</span></div>}

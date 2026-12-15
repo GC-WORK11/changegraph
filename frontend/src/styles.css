@@ -614,3 +614,11 @@ a.muted-link:hover { color: var(--focus); }
   font-size: 14px;
   color: rgba(23, 76, 112, 0.75);
 }
+
+.gh-signedin { font: inherit; color: inherit; }
+.gh-disconnect {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font: inherit; color: rgba(23, 76, 112, 0.7);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.gh-disconnect:hover { color: #3899D8; }
