@@ -110,8 +110,9 @@ export default function App() {
   const [state, setState] = useState<State | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedFact, setSelectedFact] = useState<Fact | null>(null);
+  const [expandedFactId, setExpandedFactId] = useState<string | null>(null);
+  const [streamedId, setStreamedId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ text: string; factId: string } | null>(null);
-  const [selectedCommit, setSelectedCommit] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ghSession, setGhSession] = useState<string | null>(null);
   const [ghRepos, setGhRepos] = useState<GhRepo[] | null>(null);
@@ -185,8 +186,9 @@ export default function App() {
     const q = question.trim();
     if (!q || busy) return;
     setBusy(true);
-    await api('/v1/ask', { question: q, save: true });
+    const r = await api('/v1/ask', { question: q, save: true });
     await refresh();
+    if (r && r.id) setStreamedId(r.id);
     setQuestion('');
     setBusy(false);
   };
@@ -326,187 +328,124 @@ export default function App() {
     );
   }
 
-  // ---- reading ----
-  const commits = state?.commits ?? [];
-  const t0 = commits[0]?.time_unix ?? 0;
-  const t1 = commits[commits.length - 1]?.time_unix ?? 1;
-  const span = Math.max(1, t1 - t0);
+  // ---- reading: the conversation ----
   const facts = state?.facts ?? [];
+  const questions = state?.questions ?? [];
+
+  const receiptFor = (sha: string, label: string): Fact | undefined =>
+    facts.find(f => f.commit === sha && f.path === label);
 
   return (
-    <div className="app">
-      <div className="texture-bg banded" aria-hidden="true" />
-      <canvas ref={canvasRef} className="texture-canvas banded" aria-hidden="true" />
+    <div className="app conversation">
+      <div className="texture-bg" aria-hidden="true" />
+      <canvas ref={canvasRef} className="texture-canvas" aria-hidden="true" />
       <header className="topbar">
         <div className="brand">Changegraph</div>
         <nav className="topnav">
-          <button type="button">History</button>
+          <button type="button" onClick={() => setMode('landing')}>New search</button>
           <button type="button">Saved</button>
         </nav>
       </header>
-      <main className="reading">
-        <div className="reading-top">
-          <span className="repo-name">{state?.repo}</span>
-          <span className="dot">·</span>
-          <span className="rev">{state?.base}…{state?.head}</span>
-          <span className="dot">·</span>
-          <span>{state?.ingest_note}</span>
-          <span className="dot">·</span>
-          <span className="okdot" style={{ color: '#2C6E63' }}>synced</span>
+
+      <main className="thread">
+        <div className="thread-context">
+          {state?.repo} · <span className="sha-inline">{state?.base}…{state?.head}</span> · {state?.ingest_note}
         </div>
 
-        {/* history rail */}
-        <div className="rail" role="list" aria-label="Commit timeline">
-          <div className="rail-line" />
-          {commits.map(c => {
-            const x = 4 + ((c.time_unix - t0) / span) * 92;
-            return (
-              <div key={c.sha}>
-                <button
-                  type="button"
-                  role="listitem"
-                  className={`rail-point${selectedCommit === c.sha8 ? ' selected' : ''}`}
-                  style={{ left: `${x}%` }}
-                  onClick={() => setSelectedCommit(selectedCommit === c.sha8 ? null : c.sha8)}
-                  aria-label={`commit ${c.sha8}: ${c.subject}`}
-                >
-                  <span className="pip" />
-                </button>
-                <span className="rail-label sha" style={{ left: `${x}%` }}>{c.sha8}</span>
-                <span className="rail-label" style={{ left: `${x}%` }}>{fmtTime(c.time_unix)}</span>
+        {questions.map((q, qi) => {
+          const isStreamed = streamedId === q.id;
+          return (
+            <div className="turn" key={q.id} style={{ animationDelay: `${Math.min(qi, 3) * 120}ms` }}>
+              <div className="turn-user">
+                <span className="turn-user-text">{q.text}</span>
               </div>
-            );
-          })}
-        </div>
+              <div className={`turn-assistant${isStreamed ? ' streaming' : ''}`}>
+                <p className="prose">{q.answer}</p>
+                {q.rows.length === 0 && (
+                  <p className="prose-empty">No remaining evidence for this answer in this investigation.</p>
+                )}
+                {q.rows.length > 0 && (
+                  <div className="citations">
+                    {q.rows.map(row => (
+                      <div className="citation-line" key={row.label}>
+                        <span className="cite-path">{row.label}</span>
+                        <span className="cite-shas">
+                          {row.support_commits.map(sc => {
+                            const f = receiptFor(sc, row.label);
+                            const dead = f && !f.live;
+                            return (
+                              <button
+                                type="button"
+                                key={sc}
+                                className={`cite-sha${dead ? ' dead' : ''}${expandedFactId === f?.id ? ' open' : ''}`}
+                                onClick={() => f && setExpandedFactId(expandedFactId === f.id ? null : f.id)}
+                              >
+                                {sc}
+                              </button>
+                            );
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* inline expanding receipt */}
+                {expandedFactId != null && (() => {
+                  const f = facts.find(x => x.id === expandedFactId);
+                  if (!f) return null;
+                  const supportedHere = q.rows.some(r => r.support_fact_ids.includes(f.id));
+                  if (!supportedHere) return null;
+                  return (
+                    <div className="receipt-inline">
+                      <div className="receipt-head">
+                        <span className="receipt-title">{f.detail}</span>
+                        {!f.live && <span className="excluded-tag">excluded</span>}
+                      </div>
+                      <div className="receipt-quote">“{f.receipt.quote}”</div>
+                      <div className="receipt-meta">
+                        <span className="sha-inline">{f.receipt.source}</span>
+                        <span>·</span>
+                        <span>observed {fmtDate(f.at)} {fmtTime(f.at)} UTC</span>
+                        <a href={`https://github.com/${state?.repo}/commit/${f.receipt.source.replace('git:commit/', '')}`} target="_blank" rel="noreferrer" className="receipt-gh">open on github ↗</a>
+                      </div>
+                      <div className="receipt-actions">
+                        {f.live ? (
+                          <button type="button" className="receipt-exclude" onClick={() => { void excludeFact(f.id); }}>
+                            Exclude this link
+                          </button>
+                        ) : (
+                          <button type="button" className="receipt-restore" onClick={() => { void restoreFact(f.id); }}>
+                            Restore this link
+                          </button>
+                        )}
+                        <button type="button" className="receipt-close" onClick={() => setExpandedFactId(null)}>Close</button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="engine-chip">
+                  <span className="engine-dot" />
+                  composed by {state?.engine} over verified graph rows
+                </div>
+              </div>
+            </div>
+          );
+        })}
 
         {banner && (
-          <div className="correction-banner" role="status">
-            <span className="counts">{banner.text}</span>
-            <span style={{ color: 'var(--muted)' }}>original events stay intact — the exclusion is itself history</span>
-            <button type="button" className="undo-btn" onClick={() => restoreFact(banner.factId)}>
-              Undo
-            </button>
+          <div className="thread-note" role="status">
+            <span className="thread-note-text">answer updated — {banner.text} · original events stay intact</span>
+            <button type="button" className="thread-undo" onClick={() => restoreFact(banner.factId)}>undo</button>
           </div>
         )}
 
-        <div className="reading-cols">
-          <section aria-label="Answers">
-            {(state?.questions ?? []).map(q => (
-              <article className="answer-block" key={q.id}>
-                <div className="answer-q">
-                  {q.text}
-                  <span className="interp">{q.interpretation}</span>
-                </div>
-                <p className="answer-text">{q.answer}</p>
-                {q.rows.length === 0 && (
-                  <p className="empty-note">
-                    No remaining evidence for this answer in this investigation.
-                  </p>
-                )}
-                <div className="answer-rows">
-                  {q.rows.map(row => {
-                    const highlighted = selectedCommit != null && row.support_commits.includes(selectedCommit);
-                    const liveFacts = row.support_fact_ids
-                      .map(fid => facts.find(f => f.id === fid))
-                      .filter(Boolean) as Fact[];
-                    const liveCount = liveFacts.filter(f => f.live).length;
-                    return (
-                      <div className={`answer-row${highlighted ? ' row-highlight' : ''}`} key={row.label}>
-                        <span className="path">{row.label}</span>
-                        <span style={{ flex: 1 }} />
-                        {row.support_commits.map(sc => {
-                          const sf = liveFacts.find(f => f.commit === sc);
-                          const dead = sf && !sf.live;
-                          return (
-                            <button
-                              type="button"
-                              key={sc}
-                              className={dead ? 'suplost' : 'sup'}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', padding: 0 }}
-                              onClick={() => sf && setSelectedFact(sf)}
-                              aria-label={`inspect receipt for ${sc}`}
-                            >
-                              {sc}
-                            </button>
-                          );
-                        })}
-                        <button
-                          type="button"
-                          className="inspect-link"
-                          onClick={() => {
-                            const f = liveFacts.find(x => x.live) ?? liveFacts[0];
-                            if (f) setSelectedFact(f);
-                          }}
-                        >
-                          Inspect {liveCount} source{liveCount === 1 ? '' : 's'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="engine-note">
-                  answer composed by <span className="eng">{state?.engine}</span> over verified graph rows
-                </div>
-              </article>
-            ))}
-
-            {(state?.correction_log?.length ?? 0) > 0 && (
-              <div className="correction-log">
-                <h4>Correction log</h4>
-                {state!.correction_log.map((e, i) => (
-                  <div className="entry" key={i}>
-                    {e.action} {e.fact_id.slice(0, 8)} — {e.summary}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* evidence inspector */}
-          <aside aria-label="Evidence inspector">
-            {selectedFact ? (
-              <div className="inspector">
-                <h3>What does this prove?</h3>
-                <div className="proves">
-                  {selectedFact.detail}
-                  {!selectedFact.live && <span className="excluded-tag">excluded</span>}
-                </div>
-                <div className="quote">“{selectedFact.receipt.quote}”</div>
-                <div className="meta-row"><span>source</span><span className="v">{selectedFact.receipt.source}</span></div>
-                <div className="meta-row"><span>commit</span><span className="v">{selectedFact.commit || '—'}</span></div>
-                <div className="meta-row"><span>observed</span><span className="v">{fmtDate(selectedFact.at)} {fmtTime(selectedFact.at)} UTC</span></div>
-                <div className="inspector-actions">
-                  <a
-                    href={`https://github.com/${state?.repo}/commit/${selectedFact.receipt.source.replace('git:commit/', '')}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open on GitHub ↗
-                  </a>
-                  <button type="button" onClick={() => navigator.clipboard.writeText(selectedFact.receipt.source)}>
-                    Copy permalink
-                  </button>
-                  {selectedFact.live ? (
-                    <button type="button" className="danger" onClick={() => excludeFact(selectedFact.id)}>
-                      Exclude this link
-                    </button>
-                  ) : (
-                    <button type="button" onClick={() => restoreFact(selectedFact.id)}>
-                      Restore this link
-                    </button>
-                  )}
-                  <button type="button" onClick={() => setSelectedFact(null)}>
-                    Close
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="inspector-placeholder">
-                Select a receipt to inspect exactly what it proves — every claim here carries its source.
-              </div>
-            )}
-          </aside>
-        </div>
+        {busy && (
+          <div className="turn-assistant thinking">
+            <span className="thinking-dot" /><span className="thinking-dot" /><span className="thinking-dot" />
+          </div>
+        )}
       </main>
 
       {/* docked question field */}
