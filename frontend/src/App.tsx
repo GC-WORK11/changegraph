@@ -114,6 +114,7 @@ export default function App() {
   const [streamedId, setStreamedId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ text: string; factId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [guidance, setGuidance] = useState<string | null>(null);
   const [ghSession, setGhSession] = useState<string | null>(null);
   const [ghRepos, setGhRepos] = useState<GhRepo[] | null>(null);
   const [ghPickerDemo, setGhPickerDemo] = useState(false);
@@ -156,11 +157,17 @@ export default function App() {
   }, []);
 
   const ingest = async (inputStr: string, seedDemo: boolean) => {
+    if (!seedDemo && !looksLikeRepoInput(inputStr)) {
+      setError(null);
+      setGuidance('that reads like a question — first open a project history: paste a repository like owner/name, or tap Explore Witness below');
+      return;
+    }
+    setGuidance(null);
     setBusy(true);
     setError(null);
     const r = await api('/v1/ingest', { input: inputStr, gh_session: ghSession });
     if (!r.ok) {
-      setError(r.error || 'ingestion failed');
+      setGuidance('we could not open that one — check the repository name, or tap Explore Witness for a ready-made history');
       setBusy(false);
       return;
     }
@@ -181,6 +188,9 @@ export default function App() {
     if (!v) return;
     ingest(v, false);
   };
+
+  const looksLikeRepoInput = (v: string): boolean =>
+    v.includes('github.com') || /^[\w.-]+\/[\w.-]+(\s|$)/.test(v);
 
   const askQuestion = async () => {
     const q = question.trim();
@@ -294,7 +304,8 @@ export default function App() {
             <span className="sep">·</span>
             {busy ? <span>reading project history…</span> : <a href="/auth/github/login" style={{ textDecoration: 'none' }}>Connect private repo</a>}
           </div>
-          {error && <div className="landing-links" role="alert"><span style={{ color: '#8C3A2B' }}>{error}</span></div>}
+          {guidance && <div className="landing-links" role="status"><span className="soft-guidance">{guidance}</span></div>}
+          {error && !guidance && <div className="landing-links" role="status"><span className="soft-guidance">{error}</span></div>}
           {ghRepos && ghRepos.length > 0 && (
             <div className="gh-cards-wrap">
               <div className="gh-cards-title">
