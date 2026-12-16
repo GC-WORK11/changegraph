@@ -3,10 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 interface GhRepo { full_name: string; private: boolean; description: string; language?: string; stars?: number; pushed_at?: string }
 
 const MOCK_REPOS: GhRepo[] = [
-  { full_name: 'GC-WORK11/witness', private: false, description: 'Correction-aware graph memory — benchmarks, evidence, reproduction harness', language: 'Python', stars: 12, pushed_at: new Date(Date.now() - 2 * 3600e3).toISOString() },
-  { full_name: 'GC-WORK11/changegraph', private: false, description: 'Search engine for software history — one timeline, receipts for every claim', language: 'Rust', stars: 4, pushed_at: new Date(Date.now() - 25 * 60e3).toISOString() },
-  { full_name: 'GC-WORK11/govinda-journey', private: false, description: 'Interactive 3D portfolio walk-through with sequential island puzzles', language: 'TypeScript', stars: 7, pushed_at: new Date(Date.now() - 3 * 86400e3).toISOString() },
-  { full_name: 'GC-WORK11/aether-demo', private: false, description: 'Client-side physics simulation and inverse-dynamics analysis', language: 'TypeScript', stars: 3, pushed_at: new Date(Date.now() - 6 * 86400e3).toISOString() },
+  { full_name: 'octocat/Hello-World', private: false, description: 'GitHub\u2019s canonical example repository', language: 'HTML', stars: 2700, pushed_at: new Date(Date.now() - 3 * 86400e3).toISOString() },
+  { full_name: 'octocat/Spoon-Knife', private: false, description: 'GitHub\u2019s forking tutorial repository', language: 'HTML', stars: 13000, pushed_at: new Date(Date.now() - 6 * 86400e3).toISOString() },
 ];
 
 function relativeTime(iso?: string): string {
