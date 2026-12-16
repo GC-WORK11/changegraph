@@ -1,6 +1,6 @@
 # Changegraph
 
-**A correction-aware search engine for software history.** Connect a repository, chat with everything that ever happened to it — commits, deploys, CI outcomes, errors — and when any fact turns out wrong, correct it and watch every dependent answer rederive itself. Nothing is ever erased; the correction becomes part of the history too.
+**Your app broke after an update and nobody knows why. Changegraph knows.** Point it at your project and ask what happened — every answer comes with proof. And when one fact turns out wrong, correct it and every answer that depended on it fixes itself. Nothing is ever erased.
 
 Live demo: **https://changegraph.onrender.com**
 
